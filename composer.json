@@ -1,7 +1,7 @@
 {
     "name": "zbowl/food-data-central-api",
-    "description": "Integration for Food Data Central API",
-    "keywords": ["food data central", "nutrition", "api"],
+    "description": "Laravel client and nutrient normalizer for the USDA FoodData Central API.",
+    "keywords": ["food data central", "usda", "nutrition", "laravel", "api"],
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -11,18 +11,31 @@
         }
     ],
     "require": {
-        "php": ">=8.0",
-        "illuminate/support": "^9.0",
-        "nesbot/carbon": "~2"
+        "php": "^8.2",
+        "illuminate/http": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/support": "^10.0|^11.0|^12.0|^13.0",
+        "nesbot/carbon": "^2.0|^3.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0",
+        "phpunit/phpunit": "^11.0"
     },
     "autoload": {
         "psr-4": {
-            "zbowl\\FoodDataCentralApi\\": "src"
+            "zbowl\\FoodDataCentralApi\\": "src/"
         }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "zbowl\\FoodDataCentralApi\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit"
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.x-dev"
+            "dev-main": "1.x-dev"
         },
         "laravel": {
             "providers": [

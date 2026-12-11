@@ -2,11 +2,12 @@
 
 namespace zbowl\FoodDataCentralApi\Api;
 
-use Illuminate\Http\Client\Response;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
+use zbowl\FoodDataCentralApi\Exceptions\FoodDataCentralException;
 use zbowl\FoodDataCentralApi\Traits\Foods;
 use zbowl\FoodDataCentralApi\Traits\Search;
 
@@ -15,170 +16,110 @@ class Client
     use Foods;
     use Search;
 
-
-    private PendingRequest $pendingRequest;
-    protected string $verb = 'post';
-    protected string $apiEndPoint;
-    protected string $apiUrl;
-    protected string $query;
-    protected array|string $body;
-    protected bool $hasBody = false;
     public function __construct(
-        public string $baseUri,
-        public string $apiVersion,
-        public string $apiKey,
-        public int $timeout,
-        public null|int $retryTimes,
-        public null|int $retryMilliseconds,
-    ) {
-        $this->buildRequestClient();
+        public readonly string $baseUri = 'https://api.nal.usda.gov/fdc',
+        public readonly string $apiVersion = 'v1',
+        public readonly string $apiKey = 'DEMO_KEY',
+        public readonly int $timeout = 10,
+        public readonly ?int $retryTimes = null,
+        public readonly ?int $retryMilliseconds = null,
+    ) {}
+
+    /**
+     * Fetch the OpenAPI specification in JSON or YAML format.
+     *
+     * @return array<string, mixed>|string
+     */
+    public function getDocumentation(string $specification = 'json'): array|string
+    {
+        $endpoint = $specification === 'yaml' ? 'yaml-spec' : 'json-spec';
+        $response = $this->send('get', $endpoint);
+
+        return $specification === 'yaml' ? $response->body() : $this->decodeJson($response);
     }
 
     /**
-     * Build our default Request
+     * Execute a GET request and return the decoded JSON array.
      *
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
      */
-    private function buildRequestClient(): void
+    protected function getJson(string $endpoint, array $query = []): array
     {
-        $request = Http::withHeaders([
-            'Accept' => 'application/json',
-            'X-Api-Key' => $this->apiKey,
-        ])->timeout(
-            seconds: $this->timeout,
-        );
+        return $this->decodeJson($this->send('get', $endpoint, query: $query));
+    }
 
-        if(!is_null($this->retryTimes) && !is_null($this->retryMilliseconds)) {
-            $request->retry(
-                times: (int)$this->retryTimes,
-                sleepMilliseconds: (int)$this->retryMilliseconds,
+    /**
+     * Execute a POST request with a JSON payload and return the decoded JSON array.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    protected function postJson(string $endpoint, array $payload = []): array
+    {
+        return $this->decodeJson($this->send('post', $endpoint, body: $payload));
+    }
+
+    /**
+     * Send an HTTP request to FoodData Central using a fresh PendingRequest.
+     *
+     * @param  array<string, mixed>  $query
+     * @param  array<string, mixed>|null  $body
+     */
+    protected function send(string $method, string $endpoint, array $query = [], ?array $body = null): Response
+    {
+        $request = $this->newRequest();
+        $path = ltrim($endpoint, '/');
+
+        try {
+            $response = match (strtolower($method)) {
+                'get' => $request->get($path, $query),
+                'post' => $request->post($path, $body ?? []),
+                default => throw new FoodDataCentralException("Unsupported HTTP method [{$method}]."),
+            };
+        } catch (ConnectionException|HttpClientException $e) {
+            throw new FoodDataCentralException(
+                message: 'FoodData Central request failed: '.$e->getMessage(),
+                previous: $e,
             );
         }
-        $this->pendingRequest = $request;
-    }
 
-    /**
-     * Prepare Food Data Central API request & return response.
-     *
-     * @return mixed
-     */
-    private function makeHttpRequest(): mixed
-    {
-        try {
-            if(isset($this->query)) {
-                return $this->pendingRequest->{$this->verb}(
-                    url: $this->apiUrl,
-                    query: $this->query ?? null,
-                );
-            } else {
-                return $this->pendingRequest->{$this->verb}(
-                    url: $this->apiUrl
-                );
-            }
-
-        } catch (HttpClientException $e) {
-            throw new RuntimeException($e->getCode().': '.$e->getMessage());
-        }
-    }
-
-    /**
-     * Create the full url for request.
-     *
-     * @return void
-     */
-    public function setUrl(): void
-    {
-        $this->apiUrl = collect([$this->baseUri, $this->apiVersion, $this->apiEndPoint])->implode('/');
-    }
-
-    /**
-     * Execute Food Data Central API request & return response.
-     *
-     * @return mixed
-     */
-    protected function executeRequest(): mixed
-    {
-        try {
-            $this->setUrl();
-
-            if($this->hasBody)
-            {
-                $this->pendingRequest->withBody($this->body, 'application/json');
-            }
-
-            //dd($this);
-            //dd(json_decode($this->body, true), $this);
-            $response = $this->makeHttpRequest();
-
-            if($response->successful()) {
-                $processedResponse = $this->processResponse($response);
-                return $processedResponse;
-            } else {
-                throw new RuntimeException($response->status().': '.$response->body());
-            }
-        }catch (RuntimeException $t){
-            $message = collect($t->getMessage())->implode('\n');
+        if ($response->failed()) {
+            throw new FoodDataCentralException(
+                message: "FoodData Central API returned HTTP {$response->status()}.",
+                statusCode: $response->status(),
+                responseBody: $response->body(),
+            );
         }
 
-        return [
-            'type'    => 'error',
-            'message' => $message,
-        ];
+        return $response;
     }
 
-    protected function processResponse(Response $response): array
+    protected function newRequest(): PendingRequest
     {
-        //dd($response);
-        //dd($response->json());
-        //dd($foods);
+        $baseUrl = rtrim($this->baseUri, '/').'/'.trim($this->apiVersion, '/');
 
-        return $response->json();
+        $request = Http::baseUrl($baseUrl)
+            ->acceptJson()
+            ->withHeaders([
+                'X-Api-Key' => $this->apiKey,
+            ])
+            ->timeout($this->timeout);
 
-        /*return match (true)
-        {
-            isset($response->json()[0]) => new Food($response->json()[0]),
-            isset($response->json()['foods']) => new SearchResultFood($response->json()['foods']),
-            default => $response->toArray(),
-        };*/
+        if ($this->retryTimes !== null && $this->retryMilliseconds !== null) {
+            $request->retry($this->retryTimes, $this->retryMilliseconds, throw: false);
+        }
+
+        return $request;
     }
 
-    protected function buildBody(string|array $body): void
+    /**
+     * @return array<string, mixed>
+     */
+    protected function decodeJson(Response $response): array
     {
-        $this->body = match(true)
-        {
-            empty($body) => '',
-            is_array($body) => json_encode($body),
-            default => $body,
-        };
+        $decoded = $response->json();
 
-        $this->hasBody = true;
+        return is_array($decoded) ? $decoded : [];
     }
-
-    public function getDocumentation(string $specification = 'json'): array
-    {
-        match(true)
-        {
-            $specification === 'yaml' => $this->getDocumentationInYaml(),
-            default => $this->getDocumentationInJson(),
-        };
-
-        return $this->executeRequest();
-    }
-    protected function getDocumentationInJson()
-    {
-        $this->apiEndPoint = 'json-spec';
-        $this->verb = 'get';
-        $this->hasBody = false;
-
-        return $this->executeRequest();
-    }
-
-    protected function getDocumentationInYaml()
-    {
-        $this->apiEndPoint = 'yaml-spec';
-        $this->verb = 'get';
-        $this->hasBody = false;
-
-        return $this->executeRequest();
-    }
-
 }

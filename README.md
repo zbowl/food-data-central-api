@@ -1,92 +1,76 @@
-# Food Data Central API Wrapper
+# FoodData Central API Wrapper (`zbowl/food-data-central-api`)
 
-This is a Laravel wrapper for the Food Data Central API. It is a work in progress.
+A standalone, reusable Laravel package wrapping the [USDA FoodData Central API](https://fdc.nal.usda.gov/api-guide.html), including a stateless HTTP client, Laravel auto-discovery, typed exceptions, and a USDA nutrient normalizer.
 
-## Config
+## Why a Separate Package?
 
-Publish the configuration.
-```bash
-php artisan vendor:publish --provider="zbowl\FoodDataCentral\FoodDataCentralServiceProvider" --tag="config"
+Keep external API clients (authentication headers, retries, endpoint paths, response normalization, and USDA nutrient number mappings) in a dedicated Composer package so any Laravel app (recipe managers, fitness trackers, meal planners) can pull it in without duplicating HTTP plumbing.
+
+## Installation
+
+### Local Path Repository (Monorepo / Local Development)
+
+Add the path repository to your application's `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../../packages/food-data-central-api",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "require": {
+        "zbowl/food-data-central-api": "@dev"
+    }
+}
 ```
-Add environment variables to your .env.
+
+Then run `composer update zbowl/food-data-central-api`.
+
+## Configuration
+
+Publish the optional config file:
+
 ```bash
-FOOD_DATA_CENTRAL_BASE_URI=
-FOOD_DATA_CENTRAL_API_VERSION=
-FOOD_DATA_CENTRAL_API_KEY=
-FOOD_DATA_CENTRAL_API_TIMEOUT=
+php artisan vendor:publish --tag=food-data-central-config
+```
+
+Supported `.env` variables:
+
+```dotenv
+FOOD_DATA_CENTRAL_API_URI=https://api.nal.usda.gov/fdc
+FOOD_DATA_CENTRAL_API_VERSION=v1
+FOOD_DATA_CENTRAL_API_KEY=your-api-key
+FOOD_DATA_CENTRAL_API_TIMEOUT=10
 FOOD_DATA_CENTRAL_API_RETRY_TIMES=
 FOOD_DATA_CENTRAL_API_RETRY_DELAY=
 ```
-They will be used in the food-data-central config.
-``` php
-/*
-     * The base url used to for Food Data Central.
-     *
-     */
-    'baseUri' => env('FOOD_DATA_CENTRAL_API_URI', 'https://api.nal.usda.gov/fdc'),
 
-    /*
-     * The API version provided by Food Data Central.
-     *
-     */
-    'apiVersion' => env('FOOD_DATA_CENTRAL_API_VERSION', 'v1'),
-    /*
-     * The API Key provided by Food Data Central.
-     * https://api.data.gov/signup/
-     * https://fdc.nal.usda.gov/api-key-signup.html
-     *
-     */
-    'apiKey' => env('FOOD_DATA_CENTRAL_API_KEY', null),
-    /*
-     * How long before the connection timeout.
-     * Default is 10
-     */
-    'timeout' => env('FOOD_DATA_CENTRAL_API_TIMEOUT', 10),
-    /*
-     * The number of times a retry is allowed.
-     * This is not used by default.
-     */
-    'retryTimes' => env('FOOD_DATA_CENTRAL_API_RETRY_TIMES', null),
-    /*
-     * The time between retry attempts in milliseconds.
-     * This is not used by default.
-     */
-    'retryMilliseconds' => env('FOOD_DATA_CENTRAL_API_RETRY_DELAY', null),
-
-    /*
-     * The path to the migrations.
-     */
-    'includeMigrations' => env('FOOD_DATA_CENTRAL_API_INCLUDE_MIGRATIONS', false),
-```
-
+If `FOOD_DATA_CENTRAL_API_KEY` is not set, it falls back to `USDA_API_KEY` and then `DEMO_KEY`.
 
 ## Usage
 
-``` php
-use zbowl\FoodDataCentralApi\Facade\FoodDataCentral;
+```php
+use zbowl\FoodDataCentralApi\Api\Client;
+use zbowl\FoodDataCentralApi\Facades\FoodDataCentral;
+use zbowl\FoodDataCentralApi\Support\NutrientNormalizer;
 
-public function search(Request $request)
-{
-    $request->validate([
-        'query' => 'required|string',
-    ]);
-    $searchTerm = $request->searchInput;
-    
-    $foodDataCentral = new FoodDataCentral();
-    $results = $foodDataCentral::getFoodsSearch($searchTerm);
-    
-    return view('search', compact('results'));
-}
+// Via Facade
+$results = FoodDataCentral::getFoodsSearch('chicken breast', pageSize: 5);
+$food = FoodDataCentral::getFood(171077);
+$macros = NutrientNormalizer::fromFoodNutrients($food['foodNutrients'] ?? []);
 
-{
-    $foodDataCentral = FoodDataCentral::class;
-    $results = $foodDataCentral::getFoodsSearch('apple');
-    return $results;
-}
+// Or via Dependency Injection
+public function __construct(private readonly Client $fdc) {}
 ```
 
+## Running Package Tests
 
-
-#### Resources
-- [Food Data Central API](https://fdc.nal.usda.gov/api-spec/fdc_api.html).
-- [Data.gov](https://www.data.gov/developers/apis)
+```bash
+composer install
+composer test
+```

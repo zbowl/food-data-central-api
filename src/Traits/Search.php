@@ -2,72 +2,61 @@
 
 namespace zbowl\FoodDataCentralApi\Traits;
 
-use zbowl\FoodDataCentralApi\Models\SearchResult;
-
 trait Search
 {
+    /**
+     * Search foods via GET /foods/search.
+     *
+     * @param  string|list<string>|null  $dataType
+     * @return array<string, mixed>
+     */
     public function getFoodsSearch(
         string $searchTerm,
-        string|array $dataType = 'Branded',
+        string|array|null $dataType = null,
         int $pageSize = 25,
         int $pageNumber = 1,
-        string $sortBy = 'lowercaseDescription.keyword',
-        string $sortOrder = 'asc',
-        string $brandOwner = '',
-    ): string {
-        $this->apiEndPoint = 'foods/search';
-
-        $this->query = http_build_query([
-            'query'      => $searchTerm,
-            'dataType'   => $dataType,
-            'pageSize'   => $pageSize,
+        ?string $sortBy = null,
+        ?string $sortOrder = null,
+        ?string $brandOwner = null,
+    ): array {
+        $query = array_filter([
+            'query' => $searchTerm,
+            'dataType' => is_array($dataType) ? implode(',', $dataType) : $dataType,
+            'pageSize' => $pageSize,
             'pageNumber' => $pageNumber,
-            'sortBy'     => $sortBy,
-            'sortOrder'  => $sortOrder,
+            'sortBy' => $sortBy,
+            'sortOrder' => $sortOrder,
             'brandOwner' => $brandOwner,
-        ]);
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
 
-        $this->verb = 'get';
-
-        $response = $this->executeRequest();
-
-        $searchResult = new SearchResult($response);
-        dd($searchResult);
-        return new SearchResult($response);
+        return $this->getJson('foods/search', $query);
     }
 
     /**
-     * Search for foods by POST request.
-     * However this does not work for some reason.
+     * Search foods via POST /foods/search.
      *
-     * @param  array  $searchOptions
-     *
-     * @return array
+     * @param  string|list<string>|null  $dataType
+     * @return array<string, mixed>
      */
     public function postFoodsSearch(
         string $searchTerm,
-        string|array $dataType = 'Branded',
-        string|array $brandOwner = '',
+        string|array|null $dataType = null,
+        ?string $brandOwner = null,
         int $pageSize = 25,
         int $pageNumber = 1,
-        string|array $sortBy = 'lowercaseDescription.keyword',
-        string|array $sortOrder = 'asc',
+        ?string $sortBy = null,
+        ?string $sortOrder = null,
     ): array {
-        $this->apiEndPoint = 'foods/search';
-        //$this->buildSearchOptions($searchTerm, $dataType, $pageSize, $pageNumber, $sortBy, $sortOrder, $brandOwner, $tradeChannel, $startDate, $endDate);
-
-        $this->buildBody([
-            'query'      => $searchTerm,
-            'dataType'   => $dataType,
-            'pageSize'   => $pageSize,
+        $payload = array_filter([
+            'query' => $searchTerm,
+            'dataType' => is_string($dataType) ? [$dataType] : $dataType,
+            'brandOwner' => $brandOwner,
+            'pageSize' => $pageSize,
             'pageNumber' => $pageNumber,
-            'sortBy'     => $sortBy,
-            'sortOrder'  => $sortOrder,
-            'brandOwner' => $brandOwner
-        ]);
+            'sortBy' => $sortBy,
+            'sortOrder' => $sortOrder,
+        ], fn (mixed $value): bool => $value !== null && $value !== '' && $value !== []);
 
-        $this->verb = 'post';
-
-        return $this->executeRequest();
+        return $this->postJson('foods/search', $payload);
     }
 }

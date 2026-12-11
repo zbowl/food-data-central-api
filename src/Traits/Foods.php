@@ -2,84 +2,57 @@
 
 namespace zbowl\FoodDataCentralApi\Traits;
 
-
 trait Foods
 {
-    use Search;
-    //TODO: Invalid FDC ID's or ones that are not found are omitted and an empty set is returned if there are no matches.
-    //      If the FDC ID is not found, the response will be an empty array.
-    //      We should probably throw an exception if the FDC ID is not found.
-    //      One way to do this is to check the response body for an empty array and throw an exception if it is.
-    //      Another way is to check the response status code for 404 and throw an exception if it is.
-    //      Another way is to check the response status code for 200 and throw an exception if it is not.
-    //      Another way is to compare the response with the list of FDC ID's that were passed in and throw an exception if they do not match.
-    //
-    public string|array $nutrients;
-
     /**
-     * Get a list of foods by Food Data Central ID (fdcId) by GET request.
-     * Max of 20 fdcIds per request.
+     * Fetch a single food item by its FoodData Central ID.
      *
-     * @param  array        $fdcIdList
-     * @param  string|null  $format
-     * @param  array|null   $nutrients
-     *
-     * @return array
+     * @param  list<int|string>  $nutrients
+     * @return array<string, mixed>
      */
-    public function getFoods(array $fdcIdList = [], ?string $format = 'full', ?array $nutrients = []): array
+    public function getFood(int|string $fdcId, ?string $format = null, array $nutrients = []): array
     {
-        $this->apiEndPoint = 'foods';
-
-        $this->query = http_build_query([
-            'fdcIds' => implode(',', $fdcIdList),
+        $query = array_filter([
             'format' => $format,
-            'nutrients' => implode(',', $nutrients),
-        ]);
+            'nutrients' => $nutrients !== [] ? implode(',', $nutrients) : null,
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
 
-        $this->verb = 'get';
-
-        return $this->executeRequest();
-    }
-    /**
-     * Get a specific Food from Food Data Central ID (fdcId) by GET request.
-     *
-     * @param  string       $fdcId
-     * @param  string|null  $format
-     * @param  array|null   $nutrients
-     *
-     * @return array
-     */
-    public function getFood(string $fdcId, ?string $format = 'full', ?array $nutrients = []): array
-    {
-        $this->apiEndPoint = "food/{$fdcId}";
-
-        $this->verb = 'get';
-
-        return $this->executeRequest();
+        return $this->getJson("food/{$fdcId}", $query);
     }
 
     /**
-     * Get a list of foods by Food Data Central ID (fdcId) by POST request.
-     * Max of 20 fdcIds per request.
+     * Fetch multiple food items by FoodData Central IDs (max 20 per USDA API request) via GET.
      *
-     * @param  array  $fdcIdList
-     *
-     * @return array
+     * @param  list<int|string>  $fdcIdList
+     * @param  list<int|string>  $nutrients
+     * @return array<int, array<string, mixed>>
      */
-    public function postFoods(array $fdcIdList = [], ?string $format = 'full', ?array $nutrients = []): string
+    public function getFoods(array $fdcIdList = [], ?string $format = null, array $nutrients = []): array
     {
-        $this->apiEndPoint = 'foods';
-
-        $this->hasBody = true;
-
-        $this->body = json_encode([
-            'fdcIds' => $fdcIdList,
+        $query = array_filter([
+            'fdcIds' => $fdcIdList !== [] ? implode(',', $fdcIdList) : null,
             'format' => $format,
-        ]);
+            'nutrients' => $nutrients !== [] ? implode(',', $nutrients) : null,
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
 
-        $this->verb = 'post';
-
-        return $this->executeRequest();
+        return $this->getJson('foods', $query);
     }
 
+    /**
+     * Fetch multiple food items by FoodData Central IDs via POST.
+     *
+     * @param  list<int|string>  $fdcIdList
+     * @param  list<int|string>  $nutrients
+     * @return array<int, array<string, mixed>>
+     */
+    public function postFoods(array $fdcIdList = [], ?string $format = null, array $nutrients = []): array
+    {
+        $payload = array_filter([
+            'fdcIds' => array_values($fdcIdList),
+            'format' => $format,
+            'nutrients' => $nutrients !== [] ? array_values($nutrients) : null,
+        ], fn (mixed $value): bool => $value !== null);
+
+        return $this->postJson('foods', $payload);
+    }
 }

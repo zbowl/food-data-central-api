@@ -2,42 +2,37 @@
 
 return [
     /*
-     * The base url used to for Food Data Central.
-     *
+     * The base URL for the USDA FoodData Central API.
      */
     'baseUri' => env('FOOD_DATA_CENTRAL_API_URI', 'https://api.nal.usda.gov/fdc'),
 
     /*
-     * The API version provided by Food Data Central.
-     *
+     * The FoodData Central API version.
      */
     'apiVersion' => env('FOOD_DATA_CENTRAL_API_VERSION', 'v1'),
-    /*
-     * The API Key provided by Food Data Central.
-     * https://api.data.gov/signup/
-     * https://fdc.nal.usda.gov/api-key-signup.html
-     *
-     */
-    'apiKey' => env('FOOD_DATA_CENTRAL_API_KEY', null),
-    /*
-     * How long before the connection timeout.
-     * Default is 10
-     */
-    'timeout' => env('FOOD_DATA_CENTRAL_API_TIMEOUT', 10),
-    /*
-     * The number of times a retry is allowed.
-     * This is not used by default.
-     */
-    'retryTimes' => env('FOOD_DATA_CENTRAL_API_RETRY_TIMES', null),
-    /*
-     * The time between retry attempts in milliseconds.
-     * This is not used by default.
-     */
-    'retryMilliseconds' => env('FOOD_DATA_CENTRAL_API_RETRY_DELAY', null),
 
     /*
-     * The path to the migrations.
+     * API key from https://fdc.nal.usda.gov/api-key-signup.html.
+     * Falls back to USDA_API_KEY and then DEMO_KEY.
      */
-    'includeMigrations' => env('FOOD_DATA_CENTRAL_API_INCLUDE_MIGRATIONS', false),
+    'apiKey' => env('FOOD_DATA_CENTRAL_API_KEY', env('USDA_API_KEY', 'DEMO_KEY')),
 
+    /*
+     * Request timeout in seconds.
+     */
+    'timeout' => (int) env('FOOD_DATA_CENTRAL_API_TIMEOUT', 10),
+
+    /*
+     * Optional retry count for transient HTTP failures.
+     */
+    'retryTimes' => env('FOOD_DATA_CENTRAL_API_RETRY_TIMES') !== null
+        ? (int) env('FOOD_DATA_CENTRAL_API_RETRY_TIMES')
+        : null,
+
+    /*
+     * Optional delay between retry attempts in milliseconds.
+     */
+    'retryMilliseconds' => env('FOOD_DATA_CENTRAL_API_RETRY_DELAY') !== null
+        ? (int) env('FOOD_DATA_CENTRAL_API_RETRY_DELAY')
+        : null,
 ];

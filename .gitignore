@@ -2,3 +2,6 @@
 /.idea
 /.vscode
 /.vs
+/vendor
+/composer.lock
+/.phpunit.result.cache

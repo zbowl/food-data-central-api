@@ -10,7 +10,7 @@ class MeasureUnit extends Model
     protected $casts = [
         'id'           => 'integer',
         'abbreviation' => 'string',
-        'name'         => 'integer',
+        'name'         => 'string',
     ];
 
 }

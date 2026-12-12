@@ -23,7 +23,7 @@ class SearchResultFood extends Model
         'modifiedDate' => Carbon::class,
         'dataSource' => 'string',
         'packageWeight' => 'string',
-        'serviceSizeUnit' => 'string',
+        'servingSizeUnit' => 'string',
         'servingSize' => 'float',
         'householdServingFullText' => 'string',
         'shortDescription' => 'string',
@@ -34,17 +34,24 @@ class SearchResultFood extends Model
         'foodNutrients' => AbridgedFoodNutrient::class
     ];
 
-    public function setFoodNutrientsAttribute($attributes): AbridgedFoodNutrient
+    public function setFoodNutrientsAttribute(mixed $attributes): mixed
     {
-        //if its not associative array then we need to go through each item and create a new AbridgedFoodNutrient object
-        if(!Arr::isAssoc($attributes)) {
-            foreach ($attributes as $attribute) {
-                return new AbridgedFoodNutrient($attribute);
-            }
-        } else {
-            return new AbridgedFoodNutrient($attributes);
+        if ($attributes === null || $attributes instanceof AbridgedFoodNutrient || ! is_array($attributes)) {
+            return $attributes;
         }
-        return $attributes;
+
+        if ($attributes === []) {
+            return [];
+        }
+
+        if (! Arr::isAssoc($attributes)) {
+            return array_values(array_map(
+                static fn (mixed $item) => $item instanceof AbridgedFoodNutrient ? $item : new AbridgedFoodNutrient((array) $item),
+                $attributes,
+            ));
+        }
+
+        return new AbridgedFoodNutrient($attributes);
     }
 
 }

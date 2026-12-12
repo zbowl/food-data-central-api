@@ -23,16 +23,44 @@ class SurveyFoodItem extends Model
         'wweiaFoodCategory'   => WweiaFoodCategory::class,
     ];
 
-    public function setFoodNutrientsAttribute($attributes): FoodNutrient
+    public function setFoodNutrientsAttribute(mixed $attributes): mixed
     {
-        //if its not associative array then we need to go through each item and create a new AbridgedFoodNutrient object
-        if(!Arr::isAssoc($attributes)) {
-            foreach ($attributes as $attribute) {
-                return new FoodNutrient($attribute);
-            }
+        return $this->hydrateModelList($attributes, FoodNutrient::class);
+    }
+
+    public function setFoodAttributesAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, FoodAttribute::class);
+    }
+
+    public function setFoodPortionsAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, FoodPortion::class);
+    }
+
+    public function setInputFoodsAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, InputFoodSurvey::class);
+    }
+
+    private function hydrateModelList(mixed $attributes, string $modelClass): mixed
+    {
+        if ($attributes === null || $attributes instanceof $modelClass || ! is_array($attributes)) {
+            return $attributes;
         }
 
-        return $attributes;
+        if ($attributes === []) {
+            return [];
+        }
+
+        if (! Arr::isAssoc($attributes)) {
+            return array_values(array_map(
+                static fn (mixed $item) => $item instanceof $modelClass ? $item : new $modelClass((array) $item),
+                $attributes,
+            ));
+        }
+
+        return new $modelClass($attributes);
     }
 
 }

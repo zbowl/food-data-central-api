@@ -59,4 +59,18 @@ trait Search
 
         return $this->postJson('foods/search', $payload);
     }
+
+    /**
+     * Search branded foods by GTIN/UPC barcode via GET /foods/search.
+     *
+     * @return array<string, mixed>
+     */
+    public function searchByGtinUpc(string $upc, int $pageSize = 5): array
+    {
+        return $this->getFoodsSearch(
+            searchTerm: trim($upc),
+            dataType: ['Branded'],
+            pageSize: $pageSize,
+        );
+    }
 }

@@ -27,16 +27,49 @@ class FoundationFoodItem extends Model
         'nutrientConversionFactors' => NutrientConversionFactors::class,
     ];
 
-    public function setFoodNutrientsAttribute($attributes): FoodNutrient
+    public function setFoodComponentsAttribute(mixed $attributes): mixed
     {
-        //if its not associative array then we need to go through each item and create a new FoodNutrient object
-        if (!Arr::isAssoc($attributes)) {
-            foreach ($attributes as $attribute) {
-                return new FoodNutrient($attribute);
-            }
+        return $this->hydrateModelList($attributes, FoodComponent::class);
+    }
+
+    public function setFoodNutrientsAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, FoodNutrient::class);
+    }
+
+    public function setFoodPortionsAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, FoodPortion::class);
+    }
+
+    public function setInputFoodsAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, InputFoodFoundation::class);
+    }
+
+    public function setNutrientConversionFactorsAttribute(mixed $attributes): mixed
+    {
+        return $this->hydrateModelList($attributes, NutrientConversionFactors::class);
+    }
+
+    private function hydrateModelList(mixed $attributes, string $modelClass): mixed
+    {
+        if ($attributes === null || $attributes instanceof $modelClass || ! is_array($attributes)) {
+            return $attributes;
         }
 
-        return $attributes;
+        if ($attributes === []) {
+            return [];
+        }
+
+        if (! Arr::isAssoc($attributes)) {
+            return array_values(array_map(
+                static fn (mixed $item) => $item instanceof $modelClass ? $item : new $modelClass((array) $item),
+                $attributes,
+            ));
+        }
+
+        return new $modelClass($attributes);
     }
 
 }

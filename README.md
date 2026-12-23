@@ -4,6 +4,8 @@ A Laravel client for the [USDA FoodData Central API](https://fdc.nal.usda.gov/ap
 
 It handles USDA food lookups in Sorrel, a household meal planning app, and works in any Laravel app.
 
+I wrote the first version in 2023. Claude, Anthropic's coding agent, wrote most of the December 2026 update.
+
 ## Quick start
 
 You need PHP 8.2 or newer and a Laravel app (10 to 13).

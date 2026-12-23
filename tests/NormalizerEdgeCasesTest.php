@@ -6,7 +6,7 @@ use zbowl\FoodDataCentralApi\Support\FoodNormalizer;
 use zbowl\FoodDataCentralApi\Support\NutrientNormalizer;
 use zbowl\FoodDataCentralApi\Support\PortionNormalizer;
 
-class ChallengerEdgeCasesTest extends TestCase
+class NormalizerEdgeCasesTest extends TestCase
 {
     public function test_nutrient_normalizer_handles_empty_malformed_and_zero_values_and_atwater_fallbacks(): void
     {

@@ -5,7 +5,7 @@ namespace zbowl\FoodDataCentralApi\Support;
 class FoodNormalizer
 {
     /**
-     * Normalize a USDA FoodData Central food payload into Sorrel's canonical food structure.
+     * Normalize a USDA FoodData Central food payload into one consistent array.
      *
      * @param  array<string, mixed>  $food
      * @return array{

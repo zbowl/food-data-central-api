@@ -38,18 +38,6 @@ abstract class Model implements
             return call_user_func_array([$this, $method], $arguments);
         }
 
-        /*// Look to see if the property has a relationship to call
-        if ($this->client && ($this->{$method}->_info ?? null)) {
-            foreach ($this->{$method}['_info'] as $k => $v) {
-                if (Str::startsWith($v, $this->client->getUrl())) {
-                    // Cache so that other request will not trigger additional calls
-                    $this->setAttribute($method, $this->client->get($v));
-
-                    return $this->{$method};
-                }
-            }
-        }*/
-
         trigger_error('Call to undefined method ' . __CLASS__ . '::' . $method . '()', E_USER_ERROR);
     }
 
@@ -198,9 +186,19 @@ abstract class Model implements
         $this->{$attribute} = $value;
     }
 
-    public function offsetUnset($attribute)
+    public function offsetUnset($attribute): void
     {
         unset($this->{$attribute});
+    }
+
+    public function __serialize(): array
+    {
+        return $this->attributes;
+    }
+
+    public function __unserialize(array $data): void
+    {
+        $this->attributes = $data;
     }
 
     public function serialize(): ?string
@@ -245,5 +243,4 @@ abstract class Model implements
     {
         $this->attributes = unserialize($serialized);
     }
-
 }

@@ -6,8 +6,7 @@
     "license": "MIT",
     "authors": [
         {
-            "name": "Zachary Boling",
-            "email": "zbowl1@gmail.com"
+            "name": "Zachary Boling"
         }
     ],
     "require": {

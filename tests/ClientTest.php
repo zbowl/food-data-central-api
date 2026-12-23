@@ -2,6 +2,7 @@
 
 namespace zbowl\FoodDataCentralApi\Tests;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use zbowl\FoodDataCentralApi\Api\Client;
@@ -90,6 +91,73 @@ class ClientTest extends TestCase
         $this->expectExceptionCode(404);
 
         FoodDataCentral::getFood(999999);
+    }
+
+    public function test_exception_carries_the_status_and_body_and_never_the_api_key(): void
+    {
+        config(['food-data-central.apiKey' => 'test-secret-key']);
+
+        Http::fake(['*' => Http::response('Too many requests', 429)]);
+
+        try {
+            FoodDataCentral::getFood(171077);
+            $this->fail('Expected an exception.');
+        } catch (FoodDataCentralException $e) {
+            $this->assertSame(429, $e->statusCode);
+            $this->assertSame('Too many requests', $e->responseBody);
+            $this->assertStringNotContainsString('test-secret-key', $e->getMessage());
+        }
+
+        Http::assertSent(fn (Request $request): bool => ! str_contains($request->url(), 'test-secret-key'));
+    }
+
+    public function test_connection_failure_is_wrapped_in_a_food_data_central_exception(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('Connection timed out'));
+
+        try {
+            FoodDataCentral::getFood(171077);
+            $this->fail('Expected an exception.');
+        } catch (FoodDataCentralException $e) {
+            $this->assertSame(0, $e->statusCode);
+            $this->assertNull($e->responseBody);
+            $this->assertInstanceOf(ConnectionException::class, $e->getPrevious());
+        }
+    }
+
+    public function test_retries_only_when_configured(): void
+    {
+        config(['food-data-central.retryTimes' => 2, 'food-data-central.retryMilliseconds' => 1]);
+
+        Http::fakeSequence()
+            ->push('Server error', 500)
+            ->push(['fdcId' => 171077]);
+
+        $this->assertSame(171077, FoodDataCentral::getFood(171077)['fdcId']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_get_foods_joins_ids_and_nutrients_into_the_query(): void
+    {
+        Http::fake(['*' => Http::response([['fdcId' => 100], ['fdcId' => 200]])]);
+
+        $this->assertCount(2, FoodDataCentral::getFoods([100, 200], nutrients: [203, 204]));
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+            && $request['fdcIds'] === '100,200'
+            && $request['nutrients'] === '203,204');
+    }
+
+    public function test_models_survive_serialization_including_the_older_format(): void
+    {
+        $unit = new MeasureUnit(['id' => 1000, 'name' => 'cup']);
+
+        $this->assertSame($unit->getAttributes(), unserialize(serialize($unit))->getAttributes());
+
+        $attributes = serialize($unit->getAttributes());
+        $older = sprintf('C:%d:"%s":%d:{%s}', strlen(MeasureUnit::class), MeasureUnit::class, strlen($attributes), $attributes);
+
+        $this->assertSame($unit->getAttributes(), unserialize($older)->getAttributes());
     }
 
     public function test_search_by_gtin_upc_targets_branded_foods(): void

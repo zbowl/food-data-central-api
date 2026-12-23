@@ -12,7 +12,7 @@ You need PHP 8.2 or newer and a Laravel app (10 to 13).
 composer require zbowl/food-data-central-api:dev-main
 ```
 
-There is no tagged release yet, so the command asks for `dev-main`. Laravel finds the package by itself. With no key set, it uses USDA's shared `DEMO_KEY`, which allows 30 requests an hour and 50 a day.
+There is no tagged release yet, so the command asks for `dev-main`. Laravel finds the package by itself. With no key set, it uses USDA's shared `DEMO_KEY`. That is enough for a quick try, but its hourly limit is low, and going over it returns a 429 error.
 
 Try it in `php artisan tinker`:
 
